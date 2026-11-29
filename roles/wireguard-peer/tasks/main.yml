@@ -5,10 +5,12 @@
   delay: 5
   register: private_key
   until: private_key.rc == 0
+  no_log: true
 
 - name: set private key fact
   set_fact:
     private_key: "{{ private_key.stdout }}"
+  no_log: true
 
 - name: set port
   set_fact:
@@ -18,14 +20,17 @@
   local_action: 
     file path=.keys state=directory mode=0755
 
-- name: save private_key  
-  local_action: 
-    module: lineinfile
+- name: save private_key
+  local_action:
+    module: ansible.builtin.lineinfile
     create: yes
-    dest: ".keys/wg-cli-private"
+    dest: .keys/wg-cli-private
     line: "{{ private_key }}"
+    mode: '0600'
+  no_log: true
+  diff: false
 
-- name: print client config
+- name: save client config
   vars:
     msg: |   
       [Interface]
@@ -37,15 +42,23 @@
       PublicKey = {{ lookup('file', './.keys/wg-srv-public') }}
       AllowedIPs = 0.0.0.0/0
       Endpoint = {{ inventory_hostname }}:{{ gw_port }}
-  local_action: 
-    copy content={{ msg }} dest=.keys/wg-client-config
+  local_action:
+    module: ansible.builtin.copy
+    content: "{{ msg }}"
+    dest: .keys/wg-client-config
+    mode: '0600'
+  no_log: true
+  diff: false
 
 - name: generate public_key
-  shell: "echo {{ private_key }} | wg pubkey"
+  ansible.builtin.command:
+    cmd: wg pubkey
+    stdin: "{{ private_key }}"
   retries: 5
   delay: 5
   register: public_key
   until: public_key.rc == 0
+  no_log: true
 
 - name: set public key fact
   set_fact:
@@ -63,6 +76,7 @@
       [Peer]
       PublicKey = {{ public_key }}
       AllowedIPs = 10.0.0.0/24
+  diff: false
 
 - name: start wireguard and enable on boot
   ansible.builtin.service:

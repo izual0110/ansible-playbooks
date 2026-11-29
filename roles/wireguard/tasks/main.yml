@@ -38,21 +38,22 @@
   delay: 5
   register: private_key
   until: private_key.rc == 0
+  no_log: true
 
 - name: set private key fact
   set_fact:
     private_key: "{{ private_key.stdout }}"
-  
-- name: print private_key
-  debug:
-    msg: "{{private_key}}"  
+  no_log: true
 
 - name: generate public_key
-  shell: "echo {{ private_key }} | wg pubkey"
+  ansible.builtin.command:
+    cmd: wg pubkey
+    stdin: "{{ private_key }}"
   retries: 5
   delay: 5
   register: public_key
   until: public_key.rc == 0
+  no_log: true
 
 - name: set public key fact
   set_fact:
@@ -76,7 +77,9 @@
     dest: /etc/wireguard/wg0.conf
     owner: root
     group: root
-    mode: '0700'
+    mode: '0600'
+  no_log: true
+  diff: false
 
 - name: upload add-nat for rpm-based OS
   ansible.builtin.template:
