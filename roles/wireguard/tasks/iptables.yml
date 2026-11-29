@@ -1,0 +1,16 @@
+---
+- name: Install iptables compatibility tools
+  ansible.builtin.package:
+    name: iptables
+    state: present
+
+- name: Install firewall hooks for new Debian-family servers
+  ansible.builtin.template:
+    src: "{{ item }}-nat-routing-iptables.sh.j2"
+    dest: "/etc/wireguard/{{ item }}-nat-routing.sh"
+    owner: root
+    group: root
+    mode: '0700'
+  loop:
+    - add
+    - remove

@@ -1,7 +1,0 @@
-firewall-cmd --add-port="{{ wg_port }}"/udp
-firewall-cmd --zone=trusted --add-source=10.0.0.0/24
-firewall-cmd --permanent --add-port="{{ wg_port }}"/udp
-firewall-cmd --permanent --zone=trusted --add-source=10.0.0.0/24
-# Set NAT for the VPN subnet
-firewall-cmd --direct --add-rule ipv4 nat POSTROUTING 0 -s 10.0.0.0/24 ! -d 10.0.0.0/24 -j SNAT --to "{{ip_address}}"
-firewall-cmd --permanent --direct --add-rule ipv4 nat POSTROUTING 0 -s 10.0.0.0/24 ! -d 10.0.0.0/24 -j SNAT --to "{{ip_address}}"

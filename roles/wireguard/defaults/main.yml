@@ -1,0 +1,9 @@
+---
+# Keep the existing inventory variable compatible.
+wireguard_port: "{{ gw_port | default(51820) }}"
+wireguard_address: 10.0.0.1/24
+wireguard_network: 10.0.0.0/24
+wireguard_external_interface: "{{ ansible_facts.default_ipv4.interface }}"
+# Used on fresh RedHat-family installations; match the WAN interface's zone.
+wireguard_external_zone: public
+wireguard_local_keys_dir: "{{ playbook_dir }}/.keys"

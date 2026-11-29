@@ -1,14 +1,15 @@
-#!/bin/bash
-IPT="/sbin/iptables"
-IPT6="/sbin/ip6tables"          
- 
-IN_FACE="eth0"                   
-WG_FACE="wg0"                    
-SUB_NET="10.0.0.0/24"            
-WG_PORT="{{ wg_port }}"
- 
-$IPT -t nat -I POSTROUTING 1 -s $SUB_NET -o $IN_FACE -j MASQUERADE
-$IPT -I INPUT 1 -i $WG_FACE -j ACCEPT
-$IPT -I FORWARD 1 -i $IN_FACE -o $WG_FACE -j ACCEPT
-$IPT -I FORWARD 1 -i $WG_FACE -o $IN_FACE -j ACCEPT
-$IPT -I INPUT 1 -i $IN_FACE -p udp --dport $WG_PORT -j ACCEPT
+#!/bin/sh
+set -eu
+
+add_rule() {
+    table="$1"
+    chain="$2"
+    shift 2
+    iptables -w -t "$table" -C "$chain" "$@" 2>/dev/null ||
+        iptables -w -t "$table" -I "$chain" 1 "$@"
+}
+
+add_rule nat POSTROUTING -s {{ wireguard_network }} -o {{ wireguard_external_interface }} -j MASQUERADE
+add_rule filter INPUT -i {{ wireguard_external_interface }} -p udp --dport {{ wireguard_port | int }} -j ACCEPT
+add_rule filter FORWARD -i wg0 -o {{ wireguard_external_interface }} -s {{ wireguard_network }} -j ACCEPT
+add_rule filter FORWARD -i {{ wireguard_external_interface }} -o wg0 -d {{ wireguard_network }} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT

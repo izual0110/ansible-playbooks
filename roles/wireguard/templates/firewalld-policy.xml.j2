@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policy target="ACCEPT">
+  <ingress-zone name="wg-vpn"/>
+  <egress-zone name="{{ wireguard_external_zone }}"/>
+  <masquerade/>
+</policy>

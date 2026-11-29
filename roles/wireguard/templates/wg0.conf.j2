@@ -1,6 +1,8 @@
 [Interface]
-Address = 10.0.0.1/24
-PrivateKey = {{ private_key }}
-ListenPort = {{ wg_port }}
+Address = {{ wireguard_address }}
+PrivateKey = {{ wireguard_new_key.stdout }}
+ListenPort = {{ wireguard_port }}
+{% if ansible_facts.os_family == 'Debian' %}
 PostUp = /etc/wireguard/add-nat-routing.sh
 PostDown = /etc/wireguard/remove-nat-routing.sh
+{% endif %}

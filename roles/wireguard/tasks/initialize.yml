@@ -1,0 +1,31 @@
+---
+- name: Validate fresh server parameters
+  ansible.builtin.assert:
+    that:
+      - wireguard_port | int >= 1
+      - wireguard_port | int <= 65535
+      - wireguard_external_interface is match('^[a-zA-Z0-9_.:-]+$')
+      - wireguard_external_interface != 'wg0'
+      - wireguard_address is match('^[0-9.]+/[0-9]+$')
+      - wireguard_network is match('^[0-9.]+/[0-9]+$')
+      - wireguard_external_zone is match('^[a-zA-Z0-9_-]+$')
+      - wireguard_external_zone != 'wg-vpn'
+
+- name: Configure firewall for new servers
+  ansible.builtin.include_tasks: "{{ 'firewalld.yml' if ansible_facts.os_family == 'RedHat' else 'iptables.yml' }}"
+
+- name: Generate a private key for the new server
+  ansible.builtin.command: wg genkey
+  register: wireguard_new_key
+  no_log: true
+
+- name: Create initial server configuration
+  ansible.builtin.template:
+    src: wg0.conf.j2
+    dest: /etc/wireguard/wg0.conf
+    owner: root
+    group: root
+    mode: '0600'
+    force: false
+  no_log: true
+  diff: false

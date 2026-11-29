@@ -1,0 +1,75 @@
+---
+- name: Install firewalld
+  ansible.builtin.package:
+    name: firewalld
+    state: present
+
+- name: Start firewalld
+  ansible.builtin.systemd_service:
+    name: firewalld
+    enabled: true
+    state: started
+
+- name: Check WAN zone
+  ansible.builtin.command:
+    argv:
+      - firewall-cmd
+      - "--get-zone-of-interface={{ wireguard_external_interface }}"
+  register: wireguard_wan_zone
+  changed_when: false
+  failed_when: wireguard_wan_zone.rc not in [0, 1, 2]
+
+- name: Read default zone
+  ansible.builtin.command: firewall-cmd --get-default-zone
+  register: wireguard_default_zone
+  changed_when: false
+
+- name: Verify configured WAN zone
+  ansible.builtin.assert:
+    that:
+      - wireguard_external_zone == (wireguard_wan_zone.stdout | trim if wireguard_wan_zone.rc == 0 and wireguard_wan_zone.stdout | trim not in ['', 'no zone'] else wireguard_default_zone.stdout | trim)
+    fail_msg: "Set wireguard_external_zone to the zone used by the WAN interface."
+
+- name: Install dedicated WireGuard zone
+  ansible.builtin.template:
+    src: firewalld-zone.xml.j2
+    dest: /etc/firewalld/zones/wg-vpn.xml
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Install WireGuard forwarding policy
+  ansible.builtin.template:
+    src: firewalld-policy.xml.j2
+    dest: /etc/firewalld/policies/wg-vpn-out.xml
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Query permanent UDP port rule
+  ansible.builtin.command:
+    argv:
+      - firewall-cmd
+      - --permanent
+      - "--zone={{ wireguard_external_zone }}"
+      - "--query-port={{ wireguard_port }}/udp"
+  register: wireguard_port_rule
+  changed_when: false
+  failed_when: wireguard_port_rule.rc not in [0, 1]
+
+- name: Open WireGuard UDP port
+  ansible.builtin.command:
+    argv:
+      - firewall-cmd
+      - --permanent
+      - "--zone={{ wireguard_external_zone }}"
+      - "--add-port={{ wireguard_port }}/udp"
+  when: wireguard_port_rule.rc == 1
+
+- name: Validate permanent firewalld configuration
+  ansible.builtin.command: firewall-cmd --check-config
+  changed_when: false
+
+# Only reached when wg0.conf does not exist; also recovers an interrupted setup.
+- name: Activate firewall configuration
+  ansible.builtin.command: firewall-cmd --reload
